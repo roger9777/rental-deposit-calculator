@@ -80,6 +80,7 @@ button{border:0;border-radius:0;padding:13px 18px;font:inherit;font-weight:850;c
   <div class="field unit-type"><span class="field-label">Unit Type (select one)</span><div class="choice-row">
    <label class="choice"><input type="checkbox" id="room"><span>Room</span></label>
    <label class="choice"><input type="checkbox" id="studio"><span>Studio</span></label>
+   <label class="choice"><input type="checkbox" id="wholeUnit"><span>Whole Unit</span></label>
   </div></div>
  </div>
  <div class="breakdown">
@@ -148,9 +149,9 @@ const val=id=>Math.max(0,Number($(id).value)||0);
 const selectedMode=()=>document.querySelector('input[name="depositMode"]:checked').value;
 function calculate(){
  const rent=val('rent'),pax=$('pax').checked?50:0,parking=val('parking'),monthly=rent+pax+parking;
- const room=$('room').checked,studio=$('studio').checked;
- const type=room?'Room':studio?'Studio':'Not selected';
- const agreement=room?monthly*.35:studio?monthly*.25:0;
+ const room=$('room').checked,studio=$('studio').checked,wholeUnit=$('wholeUnit').checked;
+ const type=room?'Room':studio?'Studio':wholeUnit?'Whole Unit':'Not selected';
+ const agreement=room?monthly*.35:(studio||wholeUnit)?monthly*.25:0;
  let days=0,charge=0,prorated=0,dateText='No move-in date selected';
  if($('moveIn').value){
   const d=new Date($('moveIn').value+'T12:00:00');
@@ -168,7 +169,7 @@ function calculate(){
  $('monthlyTotal').textContent=money(monthly);$('sumMonthly').textContent=money(monthly);
  $('dateHint').textContent=$('moveIn').value?'Move-in date: '+dateText+'. The move-in date is included.':'Select the move-in date. The move-in day is included in the calculation.';
  $('prorated').textContent=money(prorated);$('sumProrated').textContent=money(prorated);$('sumDate').textContent=dateText;
- $('agreement').textContent=money(agreement);$('agreementRemark').textContent=type==='Not selected'?'Select Room (35%) or Studio (25%)':type+' · '+(room?'35%':'25%')+' of monthly rental';
+ $('agreement').textContent=money(agreement);$('agreementRemark').textContent=type==='Not selected'?'Select Room (35%), Studio (25%) or Whole Unit (25%)':type+' · '+(room?'35%':'25%')+' of monthly rental';
  $('depositTotal').textContent=money(deposit);$('depositRemark').textContent=months+' '+(months===1?'month':'months')+(mode==='split'?' · split payment':' · standard payment');
  $('standardPanel').hidden=mode!=='standard';$('splitPanel').hidden=mode!=='split';
  $('adminLine').hidden=mode!=='split';$('splitSummary').hidden=mode!=='split';$('sumMonthlyLine').hidden=false;$('sumProratedLine').hidden=false;$('sumAgreementLine').hidden=false;$('sumDepositLine').hidden=false;
@@ -177,16 +178,17 @@ function calculate(){
  $('grandTotal').textContent=money(mode==='split'?firstTotal+second:firstTotal);
  $('grandLabel').textContent=mode==='split'?'Total Due · First Month':'Total Move-in Payment';
  $('grandNote').textContent=mode==='split'?'First month includes prorated rental, agreement fee, first deposit instalment and RM100 admin fee. Second month deposit: '+money(second)+'.':'Includes prorated rental, agreement fee and full security deposit.';
- return {unitNumber:$('unitNumber').value.trim(),rent,pax,parking,monthly,room,studio,type,agreement,prorated,dateText,mode,months,deposit,first,second,admin,firstTotal};
+ return {unitNumber:$('unitNumber').value.trim(),rent,pax,parking,monthly,room,studio,wholeUnit,type,agreement,prorated,dateText,mode,months,deposit,first,second,admin,firstTotal};
 }
 function summaryText(){
  const x=calculate();
  return 'THE BLANK — RENTAL PAYMENT SUMMARY\n\nUNIT NUMBER: '+(x.unitNumber||'—')+'\n\nMONTHLY RENTAL\nRental Price: '+money(x.rent)+'\nAdditional Pax: '+money(x.pax)+'\nParking: '+money(x.parking)+'\nMonthly Rental: '+money(x.monthly)+'\n\nMOVE-IN PAYMENT\nMove-in Date: '+x.dateText+'\nProrated Advance Rental: '+money(x.prorated)+'\nTenancy Agreement ('+x.type+'): '+money(x.agreement)+'\nSecurity Deposit ('+x.months+' months): '+money(x.deposit)+(x.mode==='split'?'\nFirst Month Deposit: '+money(x.first)+'\nSecond Month Deposit: '+money(x.second)+'\nSplit Deposit Admin Fee: '+money(x.admin):'')+'\n\nBOOKING ACCOUNT\nBank Name: CIMB BANK\nAccount Holder Name: BLANKCO HOLDINGS SDN BHD\nAccount Number: 8011414579\n\nTOTAL DUE FIRST MONTH: '+money(x.firstTotal)+(x.mode==='split'?'\nSECOND MONTH PAYMENT: '+money(x.second):'');
 }
-['unitNumber','rent','parking','pax','moveIn','standardMonths','splitMonths','room','studio'].forEach(id=>$(id).addEventListener('input',calculate));
+['unitNumber','rent','parking','pax','moveIn','standardMonths','splitMonths','room','studio','wholeUnit'].forEach(id=>$(id).addEventListener('input',calculate));
 document.querySelectorAll('input[name="depositMode"]').forEach(el=>el.addEventListener('change',calculate));
-$('room').addEventListener('change',()=>{if($('room').checked)$('studio').checked=false;calculate()});
-$('studio').addEventListener('change',()=>{if($('studio').checked)$('room').checked=false;calculate()});
+$('room').addEventListener('change',()=>{if($('room').checked){$('studio').checked=false;$('wholeUnit').checked=false;}calculate()});
+$('studio').addEventListener('change',()=>{if($('studio').checked){$('room').checked=false;$('wholeUnit').checked=false;}calculate()});
+$('wholeUnit').addEventListener('change',()=>{if($('wholeUnit').checked){$('room').checked=false;$('studio').checked=false;}calculate()});
 $('copyBtn').addEventListener('click',async()=>{const text=summaryText();try{await navigator.clipboard.writeText(text)}catch(e){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove()}$('copyBtn').textContent='Copied!';setTimeout(()=>$('copyBtn').textContent='Copy Summary',1500)});
 $('printBtn').addEventListener('click',()=>window.print());
 calculate();
